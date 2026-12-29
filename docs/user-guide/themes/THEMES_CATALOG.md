@@ -1,6 +1,6 @@
-# 内置主题全览（27 个）
+# 内置主题全览（28 个）
 
-> 与 `themes/` 目录及 `conf/themeSwitch.manifest.js` 同步 · 当前版本 **4.10.9**
+> 与 `themes/` 目录及 `conf/themeSwitch.manifest.js` 同步 · 当前版本 **4.10.10**
 > 先按站点目标选主题，再进入单个主题文档看配置。
 
 预览：`https://preview.tangly1024.com/?theme=<id>`（`id` 为下表主题 ID，小写）。
@@ -17,7 +17,7 @@
 | 产品官网 / SaaS 落地页 | [starter](./starter.md)、[landing](./landing.md) | [commerce](./commerce.md) | 有产品介绍、功能区块、价格和 CTA 结构 |
 | 图片 / 摄影 / 视觉内容 | [photo](./photo.md)、[plog](./plog.md) | [magzine](./magzine.md) | 图片展示密度更高，适合视觉浏览 |
 | 导航站 / 资源聚合 | [nav](./nav.md) | [gitbook](./gitbook.md) | 更适合分类入口、链接集合和资源导航 |
-| 杂志感 / 强视觉首页 | [magzine](./magzine.md)、[heo](./heo.md) | [fuwari](./fuwari.md) | 首页表现力强，适合内容品牌化 |
+| 杂志感 / 强视觉首页 | [editorial](./editorial.md)、[magzine](./magzine.md)、[heo](./heo.md) | [fuwari](./fuwari.md) | 首页表现力强，适合内容品牌化 |
 | 游戏 / 互动展示 | [game](./game.md) | [movie](./movie.md) | 适合特殊内容形态和沉浸式展示 |
 
 ## 新手怎么选？
@@ -32,6 +32,12 @@
 - 想突出图片：选 `photo`。
 
 部署成功后再换主题也可以，主题 ID 改完重新部署即可。
+
+## 4.10.10 主题体验修复
+
+- Magzine：恢复文章页广告与侧栏间距，避免正文和广告区域贴得过近。
+- 主题设置抽屉：增加更顺滑的动效反馈，打开和关闭时更自然。
+- XuHome：完成主线集成，并补充深色模式对比度与调色板实时生效修复。
 
 ## 4.10.9 主题体验修复
 
@@ -77,6 +83,7 @@
 | `opc` | Opc | 一人公司/AI 任务流水线入口 | [opc.md](./opc.md) |
 | `commerce` | Commerce | 商品展示 | [commerce.md](./commerce.md) |
 | `magzine` | Magazine | 杂志封面风（目录名 `magzine`） | [magzine.md](./magzine.md) |
+| `editorial` | Editorial | 现代数字刊物风（暖纸白 / 碳黑双模） | [editorial.md](./editorial.md) |
 | `claude` | Claude | 文档风 + 贡献热力图首页 | [claude.md](./claude.md) · [CLAUDE.md](../../developer/themes/CLAUDE.md) |
 | `endspace` | Endspace | 终末工业风加载与侧栏 | [endspace.md](./endspace.md) · [ENDSPACE.md](../../developer/themes/ENDSPACE.md) |
 | `example` | Example | 主题开发骨架 | [example.md](./example.md) |

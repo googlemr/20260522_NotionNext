@@ -1,7 +1,9 @@
+import { getPublicPostBlockMap } from '@/lib/utils/publicPost'
 import BLOG from '@/blog.config'
 import { getDataFromCache } from '@/lib/cache/cache_manager'
 import { siteConfig } from '@/lib/config'
-import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { cleanPostSummary, fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { DynamicLayout } from '@/themes/theme'
 import { getPageContentText } from '@/lib/db/notion/getPageContentText'
 import { getPageBlockCacheKey } from '@/lib/db/notion/getPostBlocks'
@@ -40,7 +42,16 @@ export async function getStaticProps({ params: { keyword }, locale }) {
   } else if (POST_LIST_STYLE) {
     props.posts = props.posts?.slice(0, POSTS_PER_PAGE)
   }
+  props.posts = (props.posts || []).map(post => {
+    const cleaned = cleanPostSummary(post)
+    if (!cleaned?.password && Array.isArray(post?.results)) {
+      cleaned.results = post.results
+    }
+    return cleaned
+  })
   props.keyword = keyword
+  delete props.allPages
+  prunePagePropsForRoute(props, { route: 'search' })
   return {
     props,
     revalidate: process.env.EXPORT
@@ -73,7 +84,7 @@ async function filterByMemCache(allPosts, keyword) {
   }
   for (const post of allPosts) {
     const cacheKey = getPageBlockCacheKey(post.id, post.lastEditedDate)
-    const page = await getDataFromCache(cacheKey, true)
+    const page = getPublicPostBlockMap(post, await getDataFromCache(cacheKey, true), allPosts)
     const tagContent =
       post?.tags && Array.isArray(post?.tags) ? post?.tags.join(' ') : ''
     const categoryContent =

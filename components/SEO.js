@@ -1,10 +1,31 @@
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
+import { getPwaConfig, resolvePwaThemeColors } from '@/lib/pwa'
 import { createSiteUrl, normalizeSiteUrl } from '@/lib/sitemap-utils'
 import { isHttpLink, loadExternalResource } from '@/lib/utils'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
+
+const resolveBrandSiteInfo = (siteInfo, siteMode) => {
+  if (siteMode === 'seo') {
+    return {
+      ...siteInfo,
+      title: 'Tangly SEO & GEO Lab',
+      description:
+        '30 秒同步检测独立站技术 SEO 漏水点与 ChatGPT/Gemini/Perplexity AI 引用就绪度（GEO），配套《2026 SEO & GEO 实战 12 讲》边学边测。'
+    }
+  }
+  if (siteMode === 'starter') {
+    return {
+      ...siteInfo,
+      title: 'Tangly Launchpad · 一人公司商业工场',
+      description:
+        '3 分钟推演一人公司 MVP 商业闭环与三级定价，严选交付 Tangly OS 商业官网套件、深度 SEO/GEO 体检包与 1v1 架构诊断。'
+    }
+  }
+  return siteInfo
+}
 
 /**
  * 页面的Head头，有用于SEO
@@ -15,17 +36,23 @@ const SEO = props => {
   const { children, siteInfo, post, NOTION_CONFIG } = props
   const PATH = siteConfig('PATH')
   const LINK = normalizeSiteUrl(
-    siteConfig('LINK', siteInfo?.link, NOTION_CONFIG)
+    (process.env.NEXT_PUBLIC_SITE_MODE ? process.env.NEXT_PUBLIC_LINK : null) ||
+      siteConfig('LINK', siteInfo?.link, NOTION_CONFIG)
   )
   const SUB_PATH = siteConfig('SUB_PATH', '')
   let url = PATH?.length ? createSiteUrl(LINK, SUB_PATH) || LINK : LINK
   let image
   const router = useRouter()
-  const meta = getSEOMeta(props, router, useGlobal()?.locale)
+  const globalState = useGlobal() || {}
+  const isDarkMode = Boolean(globalState.isDarkMode)
+  const activeTheme = globalState.theme
+  const themeConfig = globalState.THEME_CONFIG
+  const meta = getSEOMeta(props, router, globalState.locale)
   const webFontUrl = siteConfig('FONT_URL')
   const hasWebFontUrl = Array.isArray(webFontUrl)
     ? webFontUrl.filter(Boolean).length > 0
     : Boolean(webFontUrl)
+  const hasGoogleFontsUrl = containsGoogleFontsUrl(webFontUrl)
 
   useEffect(() => {
     if (!hasWebFontUrl) return
@@ -59,13 +86,32 @@ const SEO = props => {
     keywords = post?.tags?.join(',')
   }
   if (meta) {
-    url = createSiteUrl(url, meta.slug) || url
+    const cleanMetaSlug = String(meta.slug || '').split('#')[0].split('?')[0]
+    url = createSiteUrl(url, cleanMetaSlug) || url
     image = getAbsoluteImageUrl(meta.image || '/bg_image.jpg', LINK)
   }
-  const TITLE = siteConfig('TITLE')
+  const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+  const isStandaloneCommercialMode = siteMode === 'seo' || siteMode === 'starter'
+  const resolvedSiteInfo = resolveBrandSiteInfo(siteInfo, siteMode)
+  const canonicalUrl = String(url || LINK).split('#')[0].split('?')[0].replace(/\/+$/, '') || LINK
+  const hasThemeQueryParam =
+    Boolean(router?.query?.theme) || /[?&]theme=/i.test(String(router?.asPath || ''))
+  const robotsContent = hasThemeQueryParam
+    ? 'noindex, follow'
+    : meta?.robots || 'follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
+  const TITLE = resolvedSiteInfo?.title || siteConfig('TITLE')
   const title = meta?.title || TITLE
-  const description = meta?.description || `${siteInfo?.description}`
+  const description = meta?.description || `${resolvedSiteInfo?.description || ''}`
   const type = meta?.type === 'Post' ? 'article' : meta?.type || 'website'
+  const ENABLE_RSS = !isStandaloneCommercialMode && siteConfig('ENABLE_RSS')
+  // 订阅文件的绝对地址，与 lib/utils/rss.js 的静态输出路径保持一致
+  const rssSubPath = String(SUB_PATH || '')
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+  const rssUrl = createSiteUrl(
+    rssSubPath ? `${LINK}/${rssSubPath}` : LINK,
+    'rss/feed.xml'
+  )
   const language =
     router?.locale || siteConfig('LANG', 'zh-CN', NOTION_CONFIG)
   const lang = String(language).replace('-', '_') // Facebook OpenGraph 要 zh_CN 這樣的格式才抓得到語言
@@ -88,6 +134,22 @@ const SEO = props => {
   )
 
   const BLOG_FAVICON = siteConfig('BLOG_FAVICON', null, NOTION_CONFIG)
+  const pwaEnabled = siteConfig('PWA_ENABLE', false, NOTION_CONFIG)
+  const pwaConfig = pwaEnabled
+    ? getPwaConfig({ siteInfo, notionConfig: NOTION_CONFIG })
+    : null
+  const chromeColors = resolvePwaThemeColors({
+    themeId: activeTheme,
+    notionConfig: NOTION_CONFIG,
+    themeConfig,
+    fallbackLight: pwaEnabled ? pwaConfig?.themeColor : '#ffffff',
+    fallbackDark: BACKGROUND_DARK
+  })
+  const metaThemeColor = isDarkMode
+    ? chromeColors.dark
+    : pwaEnabled
+      ? pwaConfig.themeColor
+      : chromeColors.light
 
   const COMMENT_WEBMENTION_ENABLE = siteConfig(
     'COMMENT_WEBMENTION_ENABLE',
@@ -120,18 +182,35 @@ const SEO = props => {
     <Head>
       <link rel='icon' href={favicon} />
       <title>{title}</title>
-      <meta name='theme-color' content={BACKGROUND_DARK} />
+      <meta key='theme-color' name='theme-color' content={metaThemeColor} />
       <meta
-        name='viewport'
-        content='width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0'
+        key='color-scheme'
+        name='color-scheme'
+        content={isDarkMode ? 'dark' : 'light'}
       />
-      <meta name='robots' content='follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1' />
+      <meta
+        key='viewport'
+        name='viewport'
+        content='width=device-width, initial-scale=1.0, maximum-scale=5.0, minimum-scale=1.0, viewport-fit=cover'
+      />
+      <meta name='robots' content={robotsContent} />
       <meta charSet='UTF-8' />
       <meta name='format-detection' content='telephone=no' />
       <meta name='mobile-web-app-capable' content='yes' />
       <meta name='apple-mobile-web-app-capable' content='yes' />
-      <meta name='apple-mobile-web-app-status-bar-style' content='default' />
+      <meta
+        key='apple-mobile-web-app-status-bar-style'
+        name='apple-mobile-web-app-status-bar-style'
+        content={isDarkMode ? 'black' : 'default'}
+      />
       <meta name='apple-mobile-web-app-title' content={title} />
+      {pwaEnabled && (
+        <>
+          <link rel='manifest' href='/manifest.json' />
+          <meta name='application-name' content={pwaConfig.name} />
+          <link rel='apple-touch-icon' href={pwaConfig.icon} />
+        </>
+      )}
 
       {/* 搜索引擎验证 */}
       {SEO_GOOGLE_SITE_VERIFICATION && (
@@ -148,7 +227,16 @@ const SEO = props => {
       )}
 
       {/* 基础SEO元数据 */}
-      <link rel='canonical' href={url} />
+      {router.route !== '/404' && <link rel='canonical' href={canonicalUrl} />}
+      {/* RSS 自动发现：浏览器地址栏与阅读器依赖此声明 */}
+      {ENABLE_RSS && rssUrl && (
+        <link
+          rel='alternate'
+          type='application/rss+xml'
+          title={`${TITLE} RSS`}
+          href={rssUrl}
+        />
+      )}
       <meta name='keywords' content={keywords} />
       <meta name='description' content={description} />
       <meta name='author' content={AUTHOR} />
@@ -167,7 +255,7 @@ const SEO = props => {
       <meta property='og:image:width' content='1200' />
       <meta property='og:image:height' content='630' />
       <meta property='og:image:alt' content={title} />
-      <meta property='og:site_name' content={siteConfig('TITLE')} />
+      <meta property='og:site_name' content={TITLE} />
       <meta property='og:type' content={type} />
 
       {/* Twitter Card 元数据 */}
@@ -228,16 +316,18 @@ const SEO = props => {
         type='application/ld+json'
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(
-            generateStructuredData(meta, siteInfo, url, image, AUTHOR, LINK)
+            generateStructuredData(meta, siteInfo, canonicalUrl, image, AUTHOR, LINK)
           )
         }}
       />
 
       {/* DNS预取和预连接 */}
-      {hasWebFontUrl && <link rel='dns-prefetch' href='//fonts.googleapis.com' />}
+      {hasGoogleFontsUrl && (
+        <link rel='dns-prefetch' href='//fonts.googleapis.com' />
+      )}
       <link rel='dns-prefetch' href='//www.google-analytics.com' />
       <link rel='dns-prefetch' href='//www.googletagmanager.com' />
-      {hasWebFontUrl && (
+      {hasGoogleFontsUrl && (
         <link
           rel='preconnect'
           href='https://fonts.gstatic.com'
@@ -267,11 +357,15 @@ export const generateStructuredData = (
   author,
   siteUrl
 ) => {
+  const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+  const resolvedBrandInfo = resolveBrandSiteInfo(siteInfo, siteMode)
+  const brandTitle = resolvedBrandInfo?.title
+  const brandDescription = resolvedBrandInfo?.description
   const baseData = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: siteInfo?.title,
-    description: siteInfo?.description,
+    name: brandTitle,
+    description: brandDescription,
     url: siteUrl,
     author: {
       '@type': 'Person',
@@ -279,7 +373,7 @@ export const generateStructuredData = (
     },
     publisher: {
       '@type': 'Organization',
-      name: siteInfo?.title,
+      name: brandTitle,
       logo: {
         '@type': 'ImageObject',
         url: getAbsoluteImageUrl(siteInfo?.icon, siteUrl)
@@ -322,6 +416,18 @@ export const generateStructuredData = (
   return baseData
 }
 
+const containsGoogleFontsUrl = fontUrl => {
+  const urls = Array.isArray(fontUrl) ? fontUrl : [fontUrl]
+
+  return urls.filter(Boolean).some(url => {
+    try {
+      return new URL(url).hostname === 'fonts.googleapis.com'
+    } catch {
+      return false
+    }
+  })
+}
+
 const getAbsoluteImageUrl = (image, siteUrl) => {
   if (typeof image !== 'string') return ''
 
@@ -354,7 +460,28 @@ const getSEOMeta = (props, router, locale) => {
 
   const TITLE = siteConfig('TITLE')
   switch (router.route) {
-    case '/':
+    case '/': {
+      const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+      if (siteMode === 'seo') {
+        return {
+          title: 'Tangly SEO & GEO Lab | AI 时代独立站实时体检舱与 12 讲实战手册',
+          description:
+            '30 秒同步检测独立站技术 SEO 漏水点与 ChatGPT/Gemini/Perplexity AI 引用就绪度（GEO），配套《2026 SEO & GEO 实战 12 讲》边学边测。',
+          image: `${siteInfo?.pageCover || '/images/default.png'}`,
+          slug: '',
+          type: 'website'
+        }
+      }
+      if (siteMode === 'starter') {
+        return {
+          title: 'Tangly Launchpad · 一人公司商业工场 | 3 分钟 MVP 沙盒与商业官网套件',
+          description:
+            '3 分钟推演一人公司 MVP 商业闭环与三级定价，严选交付 Tangly OS 商业官网套件、深度 SEO/GEO 体检包与 1v1 架构诊断。',
+          image: `${siteInfo?.pageCover || '/images/default.png'}`,
+          slug: '',
+          type: 'website'
+        }
+      }
       return {
         title: `${siteInfo?.title} | ${siteInfo?.description}`,
         description: `${siteInfo?.description}`,
@@ -362,6 +489,7 @@ const getSEOMeta = (props, router, locale) => {
         slug: '',
         type: 'website'
       }
+    }
     case '/archive':
       return {
         title: `${locale.NAV.ARCHIVE} | ${siteInfo?.title}`,
@@ -420,11 +548,50 @@ const getSEOMeta = (props, router, locale) => {
         slug: 'search/' + (keyword || ''),
         type: 'website'
       }
-    case '/404':
+    case '/playbook/[slug]':
       return {
-        title: `${siteInfo?.title} | ${locale.NAV.PAGE_NOT_FOUND}`,
-        image: `${siteInfo?.pageCover}`
+        title: post
+          ? `${post?.title} | Tangly SEO & GEO Lab`
+          : 'Tangly SEO & GEO Lab',
+        description: post?.summary || siteInfo?.description,
+        type: 'Post',
+        slug: post?.slug
+          ? String(post.slug).replace(/^\/+/, '').startsWith('playbook/')
+            ? String(post.slug).replace(/^\/+/, '')
+            : `playbook/${String(post.slug).replace(/^\/+/, '')}`
+          : 'playbook',
+        image: post?.pageCoverThumbnail || `${siteInfo?.pageCover}`,
+        category: post?.moduleTitle || post?.category || 'SEO & GEO 实战',
+        tags: post?.tags || ['SEO', 'GEO', 'llms.txt', 'NotionNext'],
+        publishDay: post?.publishDay,
+        lastEditedDay: post?.lastEditedDay
       }
+    case '/orders/lookup': {
+      const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+      const brandName =
+        siteMode === 'seo'
+          ? 'Tangly SEO & GEO Lab'
+          : siteMode === 'starter'
+            ? 'Tangly Launchpad'
+            : siteInfo?.title || 'Tangly 1024'
+      return {
+        title: `已购订单与交付提取中心 | ${brandName}`,
+        description: '凭订单邮箱或提取凭证码自助找回已购报告、Credits 额度与商业源码套件。',
+        image: `${siteInfo?.pageCover || '/images/default.png'}`,
+        slug: 'orders/lookup',
+        robots: 'noindex, follow',
+        type: 'website'
+      }
+    }
+    case '/404': {
+      const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+      const resolvedBrandTitle = resolveBrandSiteInfo(siteInfo, siteMode)?.title
+      return {
+        title: `${resolvedBrandTitle} | ${locale.NAV.PAGE_NOT_FOUND}`,
+        image: `${siteInfo?.pageCover}`,
+        robots: 'noindex, nofollow'
+      }
+    }
     case '/tag':
       return {
         title: `${locale.COMMON.TAGS} | ${siteInfo?.title}`,

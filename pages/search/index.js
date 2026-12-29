@@ -1,6 +1,7 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
-import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { cleanPostSummaries, fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { DynamicLayout } from '@/themes/theme'
 import { useRouter } from 'next/router'
 
@@ -29,7 +30,12 @@ const Search = props => {
     filteredPosts = []
   }
 
-  props = { ...props, posts: filteredPosts }
+  props = {
+    ...props,
+    posts: filteredPosts,
+    postCount: filteredPosts.length,
+    keyword: keyword || ''
+  }
 
   const theme = siteConfig('THEME', BLOG.THEME, props.NOTION_CONFIG)
   return <DynamicLayout theme={theme} layoutName='LayoutSearch' {...props} />
@@ -44,9 +50,13 @@ export async function getStaticProps({ locale }) {
     locale
   })
   const { allPages } = props
-  props.posts = allPages?.filter(
-    page => page.type === 'Post' && page.status === 'Published'
+  props.posts = cleanPostSummaries(
+    allPages?.filter(
+      page => page.type === 'Post' && page.status === 'Published'
+    )
   )
+  delete props.allPages
+  prunePagePropsForRoute(props, { route: 'search' })
   return {
     props,
     revalidate: process.env.EXPORT
