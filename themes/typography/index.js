@@ -27,33 +27,32 @@ const AlgoliaSearchModal = dynamic(
   { ssr: false }
 )
 
-// 主题组件
-
+// 主题组件（核心首屏展示组件启用 SSR 以提升首屏渲染与 SEO）
 const BlogArchiveItem = dynamic(() => import('./components/BlogArchiveItem'), {
-  ssr: false
+  ssr: true
 })
 const ArticleLock = dynamic(() => import('./components/ArticleLock'), {
   ssr: false
 })
 const ArticleInfo = dynamic(() => import('./components/ArticleInfo'), {
-  ssr: false
+  ssr: true
 })
 const Comment = dynamic(() => import('@/components/Comment'), { ssr: false })
 const ArticleAround = dynamic(() => import('./components/ArticleAround'), {
-  ssr: false
+  ssr: true
 })
 const TopBar = dynamic(() => import('./components/TopBar'), { ssr: false })
-const NavBar = dynamic(() => import('./components/NavBar'), { ssr: false })
+const NavBar = dynamic(() => import('./components/NavBar'), { ssr: true })
 const JumpToTopButton = dynamic(() => import('./components/JumpToTopButton'), {
   ssr: false
 })
-const Footer = dynamic(() => import('./components/Footer'), { ssr: false })
+const Footer = dynamic(() => import('./components/Footer'), { ssr: true })
 const WWAds = dynamic(() => import('@/components/WWAds'), { ssr: false })
 const BlogListPage = dynamic(() => import('./components/BlogListPage'), {
-  ssr: false
+  ssr: true
 })
 const RecommendPosts = dynamic(() => import('./components/RecommendPosts'), {
-  ssr: false
+  ssr: true
 })
 
 // 主题全局状态
@@ -68,32 +67,31 @@ export const useSimpleGlobal = () => useContext(ThemeGlobalSimple)
  */
 const LayoutBase = props => {
   const { children } = props
-  const { onLoading, fullWidth } = useGlobal()
-  // const onLoading = true
+  const { onLoading } = useGlobal()
   const searchModal = useRef(null)
 
   return (
     <ThemeGlobalSimple.Provider value={{ searchModal }}>
       <div
         id='theme-typography'
-        className={`${siteConfig('FONT_STYLE')} font-typography h-screen flex flex-col dark:text-gray-300 bg-white dark:bg-[#232222] overflow-hidden`}>
+        className={`${siteConfig('FONT_STYLE')} font-typography min-h-[100dvh] md:h-screen flex flex-col dark:text-gray-300 bg-white dark:bg-[#232222] md:overflow-hidden`}>
         <Style />
 
         {siteConfig('SIMPLE_TOP_BAR', null, CONFIG) && <TopBar {...props} />}
 
-        <div className='flex flex-1 mx-auto overflow-hidden py-8 md:p-0 md:max-w-7xl md:px-24 w-screen'>
-          {/* 主体 - 使用 flex 布局 */}
-          {/* 文章详情才显示 */}
-          {/* {props.post && (
-            <div className='mt-20 hidden md:block md:fixed md:left-5 md:w-[300px]'>
+        <div className='flex flex-1 mx-auto md:overflow-hidden py-6 md:p-0 md:max-w-7xl md:px-24 w-full'>
+          {/* 宽屏桌面端文章目录 */}
+          {props.post && !props.lock && props.post?.toc?.length > 0 && (
+            <div className='mt-20 hidden xl:block xl:fixed xl:left-5 xl:w-[240px] z-10'>
               <Catalog {...props} />
             </div>
-          )} */}
-          <div className='overflow-hidden md:mt-20 flex-1 '>
-            {/* 左侧内容区域 - 可滚动 */}
+          )}
+
+          <div className='md:overflow-hidden md:mt-20 flex-1 min-w-0'>
+            {/* 左侧内容区域 - 桌面端独立滚动，移动端自然文档流滚动 */}
             <div
               id='container-inner'
-              className='h-full w-full md:px-24 overflow-y-auto scroll-hidden relative'>
+              className='w-full md:h-full md:px-24 md:overflow-y-auto scroll-hidden relative'>
               {/* 移动端导航 - 显示在顶部 */}
               <div className='md:hidden'>
                 <NavBar {...props} />
@@ -108,7 +106,7 @@ const LayoutBase = props => {
               )}
               <AdSlot type='native' />
               {/* 移动端页脚 - 显示在底部 */}
-              <div className='md:hidden  z-30  '>
+              <div className='md:hidden z-30'>
                 <Footer {...props} />
               </div>
             </div>
@@ -215,28 +213,26 @@ const LayoutSearch = props => {
   return <LayoutPostList {...props} />
 }
 
- function groupArticlesByYearArray(articles) {
-  const grouped = {};
+function groupArticlesByYearArray(articles) {
+  const grouped = {}
 
   for (const article of articles) {
-    const year = new Date(article.publishDate).getFullYear().toString();
+    const year = new Date(article.publishDate).getFullYear().toString()
     if (!grouped[year]) {
-      grouped[year] = [];
+      grouped[year] = []
     }
-    grouped[year].push(article);
+    grouped[year].push(article)
   }
 
   for (const year in grouped) {
-    grouped[year].sort((a, b) => b.publishDate - a.publishDate);
+    grouped[year].sort((a, b) => b.publishDate - a.publishDate)
   }
 
   // 转成数组并按年份倒序
   return Object.entries(grouped)
     .sort(([a], [b]) => b - a)
-    .map(([year, posts]) => ({ year, posts }));
+    .map(([year, posts]) => ({ year, posts }))
 }
-
-
 
 /**
  * 归档页
@@ -248,7 +244,7 @@ const LayoutArchive = props => {
   const sortPosts = groupArticlesByYearArray(posts)
   return (
     <>
-      <div className='mb-10 pb-20 md:pb-12 p-5  min-h-screen w-full'>
+      <div className='mb-10 pb-20 md:pb-12 p-5 min-h-screen w-full'>
         {sortPosts.map(p => (
           <BlogArchiveItem
             key={p.year}
@@ -267,12 +263,15 @@ const LayoutArchive = props => {
  * @returns
  */
 const LayoutSlug = props => {
-  const { post, lock, validPassword, prev, next, recommendPosts } = props
+  const { post, lock, validPassword, unlockError, prev, next, recommendPosts } =
+    props
   const { fullWidth } = useGlobal()
 
   return (
     <>
-      {lock && <ArticleLock validPassword={validPassword} />}
+      {lock && (
+        <ArticleLock validPassword={validPassword} unlockError={unlockError} />
+      )}
 
       {!lock && post && (
         <div
@@ -388,7 +387,7 @@ const LayoutTagIndex = props => {
                 key={tag}
                 href={`/tag/${encodeURIComponent(tag.name)}`}
                 passHref
-                className={`cursor-pointer inline-block rounded hover:bg-gray-500 hover:text-white duration-200  mr-2 py-1 px-2 text-xs whitespace-nowrap dark:hover:text-white text-gray-600 hover:shadow-xl dark:border-gray-400 notion-${tag.color}_background dark:bg-gray-800`}>
+                className={`cursor-pointer inline-block rounded hover:bg-gray-500 hover:text-white duration-200 mr-2 py-1 px-2 text-xs whitespace-nowrap dark:hover:text-white text-gray-600 hover:shadow-xl dark:border-gray-400 notion-${tag.color}_background dark:bg-gray-800`}>
                 <div className='font-light dark:text-gray-400'>
                   <i className='mr-1 fas fa-tag' />{' '}
                   {tag.name + (tag.count ? `(${tag.count})` : '')}{' '}

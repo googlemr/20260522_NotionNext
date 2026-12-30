@@ -1,10 +1,8 @@
-import Collapse from '@/components/Collapse'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { useRouter } from 'next/router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import CONFIG from '../config'
-import { MenuItemCollapse } from './MenuItemCollapse'
 import { MenuItemDrop } from './MenuItemDrop'
 
 /**
@@ -15,18 +13,17 @@ import { MenuItemDrop } from './MenuItemDrop'
 export const MenuList = ({ customNav, customMenu }) => {
   const { locale } = useGlobal()
   const [isOpen, changeIsOpen] = useState(false)
-  const toggleIsOpen = () => {
-    changeIsOpen(!isOpen)
-  }
-  const closeMenu = e => {
-    changeIsOpen(false)
-  }
   const router = useRouter()
-  const collapseRef = useRef(null)
 
   useEffect(() => {
+    const closeMenu = () => {
+      changeIsOpen(false)
+    }
     router.events.on('routeChangeStart', closeMenu)
-  })
+    return () => {
+      router.events.off('routeChangeStart', closeMenu)
+    }
+  }, [router.events])
 
   let links = [
     {
@@ -53,7 +50,7 @@ export const MenuList = ({ customNav, customMenu }) => {
     links = links.concat(customNav)
   }
 
-  // 如果 开启自定义菜单，则覆盖 Page 生成的菜单
+  // 如果开启自定义菜单，则覆盖 Page 生成的菜单
   if (siteConfig('CUSTOM_MENU')) {
     links = customMenu
   }

@@ -14,7 +14,7 @@ import { BlogItem } from './BlogItem'
 export default function BlogListPage(props) {
   const { page = 1, posts, postCount } = props
   const router = useRouter()
-  const { NOTION_CONFIG } = useGlobal()
+  const { NOTION_CONFIG, locale } = useGlobal()
   const POSTS_PER_PAGE = siteConfig('POSTS_PER_PAGE', null, NOTION_CONFIG)
   const totalPage = Math.ceil(postCount / POSTS_PER_PAGE)
   const currentPage = +page
@@ -42,7 +42,9 @@ export default function BlogListPage(props) {
             {TYPOGRAPHY_POST_AD_ENABLE && (index + 1) % 3 === 0 && (
               <AdSlot type='in-article' />
             )}
-            {TYPOGRAPHY_POST_AD_ENABLE && index + 1 === 4 && <AdSlot type='flow' />}
+            {TYPOGRAPHY_POST_AD_ENABLE && index + 1 === 4 && (
+              <AdSlot type='flow' />
+            )}
             <BlogItem post={p} />
           </div>
         ))}
@@ -58,15 +60,17 @@ export default function BlogListPage(props) {
             query: router.query.s ? { s: router.query.s } : {}
           }}
           className={`${showPrev ? 'text-blue-600 border-b border-blue-400 visible ' : ' invisible bg-gray pointer-events-none '} no-underline pb-1 px-3`}>
-          NEWER POSTS <i className='fa-solid fa-arrow-left'></i>
+          <i className='fa-solid fa-arrow-left mr-1'></i>
+          {locale.PAGINATION?.PREV || '上一页'}
         </SmartLink>
         <SmartLink
           href={{
             pathname: `${pagePrefix}/page/${currentPage + 1}`,
             query: router.query.s ? { s: router.query.s } : {}
           }}
-          className={`${showNext ? 'text-blue-600 border-b border-blue-400 visible' : ' invisible bg-gray pointer-events-none '} no-underline pb-1 px-3`}>
-          OLDER POSTS <i className='fa-solid fa-arrow-right'></i>
+          className={`${showNext ? 'text-blue-600 border-b border-blue-400 visible ' : ' invisible bg-gray pointer-events-none '} no-underline pb-1 px-3`}>
+          {locale.PAGINATION?.NEXT || '下一页'}
+          <i className='fa-solid fa-arrow-right ml-1'></i>
         </SmartLink>
       </div>
     </div>

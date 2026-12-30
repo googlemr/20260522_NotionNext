@@ -25,13 +25,12 @@ const Style = () => {
           PingFang HK,
           PingFang TC,
           sans-serif !important;
-        }
       }
-      // 底色
+      /* 底色 */
       .dark body {
         background-color: rgb(35, 34, 34);
       }
-      // 文本不可选取
+      /* 文本不可选取 */
       .forbid-copy {
         user-select: none;
         -webkit-user-select: none;
@@ -40,16 +39,20 @@ const Style = () => {
 
       .dark #theme-typography {
         background-image: linear-gradient(
-              to right,
-              rgb(255 255 255 / 0.04) 1px,
-              transparent 1px
-            ),
-            linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+            to right,
+            rgb(255 255 255 / 0.04) 1px,
+            transparent 1px
+          ),
+          linear-gradient(
+            to bottom,
+            rgb(255 255 255 / 0.04) 1px,
+            transparent 1px
+          );
       }
 
       #theme-typography {
         --primary-color: #2e405b;
-        background-color: rgb(255 255 255) / 1;
+        background-color: #ffffff;
         color: #2e405b;
         background-size: 7px 7px;
         text-shadow: 1px 1px 1px rgb(0 0 0 / 0.04);
@@ -90,7 +93,7 @@ const Style = () => {
       }
 
       ${themeConsoleStyle('typography', CONFIG)}
-  `}</style>
+    `}</style>
   )
 }
 
